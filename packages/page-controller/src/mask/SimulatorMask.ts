@@ -31,6 +31,7 @@ export class SimulatorMask extends EventTarget {
 		try {
 			const motion = new Motion({
 				mode: isPageDark() ? 'dark' : 'light',
+				colors: ['rgb(26, 86, 255)', 'rgb(77, 122, 255)', 'rgb(20, 63, 204)', 'rgb(96, 165, 250)'],
 				styles: { position: 'absolute', inset: '0' },
 			})
 			this.motion = motion

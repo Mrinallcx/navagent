@@ -6,12 +6,15 @@ import { type AgentConfig, PageAgentCore } from '@page-agent/core'
 import { PageController, type PageControllerConfig } from '@page-agent/page-controller'
 import { Panel, type PanelConfig } from '@page-agent/ui'
 
+import { installKeepAlive } from './keepAlive'
+
 export * from '@page-agent/core'
 
 export type PageAgentConfig = AgentConfig & PageControllerConfig & Omit<PanelConfig, 'language'>
 
 export class PageAgent extends PageAgentCore {
 	panel: Panel
+	#stopKeepAlive: () => void
 
 	constructor(config: PageAgentConfig) {
 		const pageController = new PageController({
@@ -25,5 +28,12 @@ export class PageAgent extends PageAgentCore {
 			language: config.language,
 			promptForNextTask: config.promptForNextTask,
 		})
+
+		this.#stopKeepAlive = installKeepAlive(this)
+	}
+
+	override dispose() {
+		this.#stopKeepAlive()
+		super.dispose()
 	}
 }

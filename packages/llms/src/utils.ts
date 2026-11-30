@@ -52,6 +52,10 @@ export function modelPatch(body: Record<string, any>, baseURL?: string) {
 			debug('Patch Qwen3.8-max on OpenRouter: reasoning_effort=low, remove tool_choice')
 			body.reasoning_effort = 'low'
 			delete body.tool_choice
+		} else if (provider === 'groq') {
+			// Groq rejects vendor-specific fields such as enable_thinking
+			debug('Patch Qwen on Groq: skip enable_thinking')
+			delete body.enable_thinking
 		} else {
 			debug('Patch Qwen: disable thinking')
 			body.enable_thinking = false
@@ -191,6 +195,10 @@ export function modelPatch(body: Record<string, any>, baseURL?: string) {
 
 	// provider patches
 
+	if (provider === 'groq') {
+		delete body.enable_thinking
+	}
+
 	if (provider === 'openrouter') {
 		// openrouter use reasoning object instead of reasoning_effort
 
@@ -242,12 +250,13 @@ export function normalizeModelName(modelName: string): string {
 	return normalizedName
 }
 
-export function getProvider(baseURL?: string): 'openrouter' | undefined {
+export function getProvider(baseURL?: string): 'openrouter' | 'groq' | undefined {
 	if (!baseURL) return undefined
 	try {
 		const url = new URL(baseURL)
 		const hostname = url.hostname
 		if (hostname === 'openrouter.ai') return 'openrouter'
+		if (hostname === 'api.groq.com') return 'groq'
 		return undefined
 	} catch (e) {
 		return undefined

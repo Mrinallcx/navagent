@@ -122,7 +122,9 @@ export async function clickElement(element: HTMLElement) {
 	// via bubbling from target up to the interactive ancestor.
 	target.click()
 
-	await waitFor(0.2)
+	const pendingNav = (window as Window & { __pageAgentSoftNav?: Promise<void> }).__pageAgentSoftNav
+	if (pendingNav) await pendingNav
+	else await waitFor(0.2)
 }
 
 /**

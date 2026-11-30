@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import { modelPatch, normalizeModelName } from './utils'
 
+describe('modelPatch groq', () => {
+	it('does not send enable_thinking for Qwen on Groq', () => {
+		const body = modelPatch(
+			{ model: 'qwen/qwen3.8-27b', messages: [], tools: [] },
+			'https://api.groq.com/openai/v1'
+		)
+		expect(body.enable_thinking).toBeUndefined()
+	})
+})
+
 describe('normalizeModelName', () => {
 	it.each([
 		['gpt-5.2', 'gpt-52'],

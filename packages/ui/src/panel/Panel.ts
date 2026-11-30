@@ -1,6 +1,7 @@
 import { I18n, type SupportedLanguage } from '../i18n'
 import { truncate } from '../utils'
 import { createCard, createReflectionLines } from './cards'
+import { ICON_CHEVRON, ICON_CLOSE, ICON_SEND, ICON_STOP } from './icons'
 import type { AgentActivity, PanelAgentAdapter } from './types'
 
 import styles from './Panel.module.css'
@@ -35,7 +36,8 @@ export class Panel {
 	#expandButton: HTMLElement
 	#actionButton: HTMLElement
 	#inputSection: HTMLElement
-	#taskInput: HTMLInputElement
+	#taskInput: HTMLTextAreaElement
+	#sendButton: HTMLButtonElement
 
 	#agent: PanelAgentAdapter
 	#config: PanelConfig
@@ -79,6 +81,7 @@ export class Panel {
 		this.#actionButton = this.#wrapper.querySelector(`.${styles.stopButton}`)!
 		this.#inputSection = this.#wrapper.querySelector(`.${styles.inputSectionWrapper}`)!
 		this.#taskInput = this.#wrapper.querySelector(`.${styles.taskInput}`)!
+		this.#sendButton = this.#wrapper.querySelector(`.${styles.sendButton}`)!
 
 		// Listen to agent events
 		this.#agent.addEventListener('statuschange', this.#onStatusChange)
@@ -105,19 +108,19 @@ export class Panel {
 		const failed = status === 'completed' && this.#agent.lastResult?.success === false
 		this.#updateStatusIndicator(failed ? 'error' : status)
 
-		// Morph action button: running = stop (■), not running = close (X)
+		this.wrapper.classList.toggle(styles.busy, status === 'running')
+
 		if (status === 'running') {
-			this.#actionButton.textContent = '■'
+			this.#actionButton.innerHTML = ICON_STOP
 			this.#actionButton.title = this.#i18n.t('ui.panel.stop')
 		} else {
-			this.#actionButton.textContent = 'X'
+			this.#actionButton.innerHTML = ICON_CLOSE
 			this.#actionButton.title = this.#i18n.t('ui.panel.close')
 		}
 
-		// Show/hide based on status
 		if (status === 'running') {
 			this.show()
-			this.#hideInputArea() // Hide input while running
+			this.#hideInputArea()
 		}
 
 		// Handle completion
@@ -227,12 +230,12 @@ export class Panel {
 		this.wrapper.style.display = 'block'
 		this.wrapper.getBoundingClientRect() // force reflow before opacity transition
 		this.wrapper.style.opacity = '1'
-		this.wrapper.style.transform = 'translateX(-50%) translateY(0)'
+		this.wrapper.style.transform = 'translateY(0)'
 	}
 
 	hide(): void {
 		this.wrapper.style.opacity = '0'
-		this.wrapper.style.transform = 'translateX(-50%) translateY(20px)'
+		this.wrapper.style.transform = 'translateY(20px)'
 		this.wrapper.style.display = 'none'
 	}
 
@@ -346,21 +349,31 @@ export class Panel {
 	 * Show input area
 	 */
 	#showInputArea(placeholder?: string): void {
-		// Clear input field
 		this.#taskInput.value = ''
 		this.#taskInput.placeholder = placeholder || this.#i18n.t('ui.panel.taskInput')
+		this.#taskInput.disabled = false
 		this.#inputSection.classList.remove(styles.hidden)
-		// Focus on input field
+		this.#syncSendButton()
+		this.#resizeInput()
 		setTimeout(() => {
 			this.#taskInput.focus()
 		}, 100)
 	}
 
-	/**
-	 * Hide input area
-	 */
 	#hideInputArea(): void {
+		this.#taskInput.disabled = true
+		this.#sendButton.disabled = true
 		this.#inputSection.classList.add(styles.hidden)
+	}
+
+	#syncSendButton(): void {
+		this.#sendButton.disabled =
+			this.#taskInput.disabled || this.#taskInput.value.trim().length === 0
+	}
+
+	#resizeInput(): void {
+		this.#taskInput.style.height = 'auto'
+		this.#taskInput.style.height = `${Math.min(this.#taskInput.scrollHeight, 96)}px`
 	}
 
 	/**
@@ -395,7 +408,6 @@ export class Panel {
 		wrapper.setAttribute('data-page-agent-ignore', 'true')
 
 		wrapper.innerHTML = `
-			<div class="${styles.background}"></div>
 			<div class="${styles.historySectionWrapper}">
 				<div class="${styles.historySection}">
 					<div class="${styles.historyItem}">
@@ -406,27 +418,31 @@ export class Panel {
 					</div>
 				</div>
 			</div>
-			<div class="${styles.header}">
-				<div class="${styles.statusSection}">
-					<div class="${styles.indicator} ${styles.thinking}"></div>
-					<div class="${styles.statusText}">${this.#i18n.t('ui.panel.ready')}</div>
-				</div>
-				<div class="${styles.controls}">
-					<button class="${styles.controlButton} ${styles.expandButton}" title="${this.#i18n.t('ui.panel.expand')}">
-						▼
-					</button>
-					<button class="${styles.controlButton} ${styles.stopButton}" title="${this.#i18n.t('ui.panel.close')}">
-						X
-					</button>
-				</div>
-			</div>
-			<div class="${styles.inputSectionWrapper} ${styles.hidden}">
-				<div class="${styles.inputSection}">
-					<input 
-						type="text" 
-						class="${styles.taskInput}" 
+			<div class="${styles.composer}">
+				<div class="${styles.inputSectionWrapper} ${styles.hidden}">
+					<textarea
+						class="${styles.taskInput}"
+						rows="1"
 						maxlength="${taskInputMaxLength}"
-					/>
+						placeholder="${this.#i18n.t('ui.panel.taskInput')}"
+					></textarea>
+					<div class="${styles.header}">
+						<div class="${styles.statusSection}">
+							<div class="${styles.indicator} ${styles.thinking}"></div>
+							<div class="${styles.statusText}">${this.#i18n.t('ui.panel.ready')}</div>
+						</div>
+						<div class="${styles.controls}">
+							<button type="button" class="${styles.controlButton} ${styles.expandButton}" title="${this.#i18n.t('ui.panel.expand')}">
+								${ICON_CHEVRON}
+							</button>
+							<button type="button" class="${styles.controlButton} ${styles.stopButton}" title="${this.#i18n.t('ui.panel.close')}">
+								${ICON_CLOSE}
+							</button>
+							<button type="button" class="${styles.sendButton}" title="${this.#i18n.t('ui.panel.send')}" disabled>
+								${ICON_SEND}
+							</button>
+						</div>
+					</div>
 				</div>
 			</div>
 		`
@@ -439,8 +455,7 @@ export class Panel {
 		// Click header area to expand/collapse
 		const header = this.wrapper.querySelector(`.${styles.header}`)!
 		header.addEventListener('click', (e) => {
-			// Don't trigger expand/collapse if clicking on buttons
-			if ((e.target as HTMLElement).closest(`.${styles.controlButton}`)) {
+			if ((e.target as HTMLElement).closest(`.${styles.controlButton}, .${styles.sendButton}`)) {
 				return
 			}
 			this.#toggle()
@@ -458,16 +473,27 @@ export class Panel {
 			this.#handleActionButton()
 		})
 
-		// Submit on Enter key in input field
 		this.#taskInput.addEventListener('keydown', (e) => {
-			if (e.isComposing) return // Ignore IME composition keys
-			if (e.key === 'Enter') {
+			if (e.isComposing) return
+			if (e.key === 'Enter' && !e.shiftKey) {
 				e.preventDefault()
 				this.#submitTask()
 			}
 		})
 
-		// Prevent input area click event bubbling
+		const onInputChange = () => {
+			this.#resizeInput()
+			this.#syncSendButton()
+		}
+		this.#taskInput.addEventListener('input', onInputChange)
+		this.#taskInput.addEventListener('change', onInputChange)
+		this.#taskInput.addEventListener('keyup', onInputChange)
+
+		this.#sendButton.addEventListener('click', (e) => {
+			e.stopPropagation()
+			this.#submitTask()
+		})
+
 		this.#inputSection.addEventListener('click', (e) => {
 			e.stopPropagation()
 		})
@@ -484,13 +510,13 @@ export class Panel {
 	#expand(): void {
 		this.#isExpanded = true
 		this.wrapper.classList.add(styles.expanded)
-		this.#expandButton.textContent = '▲'
+		this.#expandButton.title = this.#i18n.t('ui.panel.collapse')
 	}
 
 	#collapse(): void {
 		this.#isExpanded = false
 		this.wrapper.classList.remove(styles.expanded)
-		this.#expandButton.textContent = '▼'
+		this.#expandButton.title = this.#i18n.t('ui.panel.expand')
 	}
 
 	/**

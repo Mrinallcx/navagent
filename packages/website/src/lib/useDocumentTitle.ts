@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 
-const DEFAULT_TITLE = 'PageAgent - The GUI Agent Living in Your Webpage'
+const DEFAULT_TITLE = 'Nav Agent — An AI agent that lives in your webpage'
 
 export function useDocumentTitle(title?: string) {
 	useEffect(() => {
-		document.title = title ? `${title} - PageAgent` : DEFAULT_TITLE
+		document.title = title ? `${title} — Nav Agent` : DEFAULT_TITLE
 	}, [title])
 }

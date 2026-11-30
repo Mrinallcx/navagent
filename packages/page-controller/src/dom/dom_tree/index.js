@@ -207,17 +207,17 @@ export default (
 
 			// Generate a color based on the index
 			const colors = [
-				'#FF0000',
-				'#00FF00',
-				'#0000FF',
-				'#FFA500',
-				'#800080',
-				'#008080',
-				'#FF69B4',
-				'#4B0082',
-				'#FF4500',
-				'#2E8B57',
-				'#DC143C',
+				'#1a56ff',
+				'#143fcc',
+				'#4d7aff',
+				'#2563eb',
+				'#3b82f6',
+				'#1d4ed8',
+				'#60a5fa',
+				'#1e40af',
+				'#38bdf8',
+				'#0ea5e9',
+				'#0284c7',
 				'#4682B4',
 			]
 			const colorIndex = index % colors.length

@@ -7,7 +7,7 @@
 - **Tailwind CSS** for styling
 - **shadcn/ui** (new-york style) for UI components — **do NOT hand-edit `src/components/ui/` files**
 - **Magic UI** for animations and effects
-- **wouter** with browser routing (`base: "/page-agent"`)
+- **wouter** with browser routing
 - **lucide-react** for icons
 
 ## Component Guidelines
@@ -61,55 +61,35 @@ Located in `src/components/ui/`:
 ```
 src/
 ├── pages/
-│   ├── home/
-│   │   ├── index.tsx  # Homepage
-│   │   └── ...Section.tsx
-│   └── docs/
-│       ├── index.tsx    # Docs route switch
-│       ├── Layout.tsx   # Sidebar navigation
-│       └── [section]/[topic]/page.tsx
+│   └── home/            # Nav Agent landing
 ├── components/
 │   ├── ui/              # shadcn/ui + Magic UI (DO NOT hand-edit)
-│   ├── Heading.tsx      # Anchor heading for doc pages
-│   ├── Header.tsx       # Site header
-│   └── Footer.tsx       # Site footer
+│   ├── Header.tsx
+│   └── Footer.tsx
 ├── i18n/                # Internationalization
-├── router.tsx           # Root layout + routing
+├── router.tsx           # Homepage + redirect unknown routes home
 └── main.tsx             # App entry
 ```
 
 ## Routing
 
-Uses wouter browser routing with base path for GitHub Pages deployment at `https://alibaba.github.io/page-agent/`.
+Uses wouter browser routing. The public site is the Nav Agent homepage at `/`. Any other path redirects home.
 
 ```tsx
 // main.tsx
-<Router base="/page-agent">
+<Router base={routerBase}>
     <PagesRouter />
 </Router>
 ```
 
 **Key rules:**
 
-- Header and Footer live in `router.tsx` **outside** `<Switch>`, so they always see the root router context (`base="/page-agent"`)
-- Docs pages are nested via `<Route path="/docs" nest>`, which creates a child context (`base="/page-agent/docs"`)
-- Inside the docs nest, Link hrefs are relative to `/docs` (e.g. `href="/features/models"`, NOT `href="/docs/features/models"`)
+- Do not add docs, GitHub, or third-party marketing routes to the public site
 - **Never use `~` prefix** in Link hrefs — it bypasses the base path entirely
-- Doc page headings use `<Heading id="slug" level={2}>` for anchor links
 
-### SPA on GitHub Pages
+### SPA on static hosts
 
 Instead of `404.html` redirects, the build copies `index.html` into every route directory. Add new routes to the `SPA_ROUTES` array in `vite.config.js`.
-
-## Adding New Pages
-
-### Documentation Page
-
-1. Create `src/pages/docs/<section>/<slug>/page.tsx`
-2. Add route in `src/pages/docs/index.tsx`
-3. Add navigation item in `src/pages/docs/Layout.tsx`
-4. Add path to `SPA_ROUTES` in `vite.config.js`
-5. Keep `<slug>` consistent across the folder name, import path, route path, sidebar link, and any related cross-links. If the public route changes, rename the folder too.
 
 ## Configuration Files
 

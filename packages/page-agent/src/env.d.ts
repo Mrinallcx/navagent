@@ -5,5 +5,6 @@ declare global {
 	interface Window {
 		pageAgent?: PageAgent
 		PageAgent: typeof PageAgent
+		__pageAgentSoftNav?: Promise<void>
 	}
 }

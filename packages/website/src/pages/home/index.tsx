@@ -1,31 +1,21 @@
-import { Suspense, lazy } from 'react'
+import { useEffect } from 'react'
 
-import { useDocumentTitle } from '@/lib/useDocumentTitle'
-
-import HeroSection from './HeroSection'
-
-const FeaturesSection = lazy(() => import('./FeaturesSection'))
-const ScenariosSection = lazy(() => import('./ScenariosSection'))
-const OneMoreThingSection = lazy(() => import('./OneMoreThingSection'))
+import LandingFooter from './LandingFooter'
+import LandingHero from './LandingHero'
+import LandingIntro from './LandingIntro'
+import LandingNav from './LandingNav'
 
 export default function HomePage() {
-	useDocumentTitle()
+	useEffect(() => {
+		document.title = 'Nav Agent — An AI agent that lives in your webpage'
+	}, [])
 
 	return (
-		<>
-			<HeroSection />
-			<Suspense
-				fallback={
-					<div className="flex items-center justify-center gap-3 py-20 text-gray-400">
-						<div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-						Loading...
-					</div>
-				}
-			>
-				<FeaturesSection />
-				<ScenariosSection />
-				<OneMoreThingSection />
-			</Suspense>
-		</>
+		<div className="min-h-screen bg-white">
+			<LandingNav />
+			<LandingHero />
+			<LandingIntro />
+			<LandingFooter />
+		</div>
 	)
 }

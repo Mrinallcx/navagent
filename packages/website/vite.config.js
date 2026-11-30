@@ -1,7 +1,16 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { config as dotenvConfig } from 'dotenv'
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	statSync,
+	writeFileSync,
+} from 'node:fs'
 import process from 'node:process'
 import { dirname, join, resolve } from 'path'
 import { fileURLToPath } from 'url'
@@ -16,28 +25,95 @@ const pageAgentPkg = JSON.parse(
 dotenvConfig({ path: resolve(__dirname, '../../.env'), quiet: true })
 
 // All SPA routes that need index.html copies for direct access on static hosts
-const SPA_ROUTES = [
-	'docs',
-	'docs/introduction/overview',
-	'docs/introduction/quick-start',
-	'docs/introduction/limitations',
-	'docs/introduction/troubleshooting',
-	'docs/features/custom-tools',
-	'docs/features/data-masking',
-	'docs/features/custom-instructions',
-	'docs/features/models',
-	'docs/features/local-llms',
-	'docs/features/chrome-extension',
-	'docs/features/mcp-server',
-	'docs/features/third-party-agent',
-	'docs/advanced/page-agent',
-	'docs/advanced/page-agent-core',
-	'docs/advanced/page-controller',
-	'docs/advanced/custom-ui',
-	'docs/advanced/security-permissions',
+const SPA_ROUTES = []
+
+const SITE_BASE = process.env.VITE_APP_BASE ?? '/'
+const SITE_URL = process.env.VITE_SITE_URL ?? 'http://localhost:5173'
+
+function normalizeBase(base) {
+	if (!base || base === '/') return '/'
+	return base.endsWith('/') ? base : `${base}/`
+}
+
+const PAGE_AGENT_DIR = resolve(__dirname, '../page-agent')
+const DEMO_IIFE = resolve(PAGE_AGENT_DIR, 'dist/iife/page-agent.demo.js')
+const DEMO_SOURCE_DIRS = [
+	resolve(PAGE_AGENT_DIR, 'src'),
+	resolve(__dirname, '../ui/src'),
+	resolve(__dirname, '../core/src'),
+	resolve(__dirname, '../page-controller/src'),
+	resolve(__dirname, '../llms/src'),
 ]
 
-const SITE_URL = 'https://alibaba.github.io/page-agent'
+function newestMtime(dir) {
+	if (!existsSync(dir)) return 0
+	let newest = 0
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const path = join(dir, entry.name)
+		if (entry.isDirectory()) newest = Math.max(newest, newestMtime(path))
+		else newest = Math.max(newest, statSync(path).mtimeMs)
+	}
+	return newest
+}
+
+function demoIifeIsStale() {
+	if (!existsSync(DEMO_IIFE)) return true
+	const distMtime = statSync(DEMO_IIFE).mtimeMs
+	return DEMO_SOURCE_DIRS.some((dir) => newestMtime(dir) > distMtime)
+}
+
+function buildDemoIife() {
+	return new Promise((resolveBuild, reject) => {
+		const child = spawn('npm', ['run', 'build:demo'], {
+			cwd: PAGE_AGENT_DIR,
+			stdio: 'inherit',
+			shell: true,
+		})
+		child.on('exit', (code) => {
+			if (code === 0) resolveBuild()
+			else reject(new Error(`page-agent IIFE build failed with code ${code}`))
+		})
+		child.on('error', reject)
+	})
+}
+
+let demoBuild = null
+function ensureDemoIife() {
+	if (!demoIifeIsStale()) return Promise.resolve()
+	demoBuild ??= buildDemoIife().finally(() => {
+		demoBuild = null
+	})
+	return demoBuild
+}
+
+function serveNavAgentDemo() {
+	return {
+		name: 'serve-nav-agent-demo',
+		configureServer(server) {
+			server.middlewares.use(async (req, res, next) => {
+				const url = req.url?.split('?')[0]
+				if (url !== '/nav-agent.demo.js') return next()
+				try {
+					await ensureDemoIife()
+					const body = readFileSync(DEMO_IIFE)
+					res.setHeader('Content-Type', 'application/javascript; charset=utf-8')
+					res.setHeader('Access-Control-Allow-Origin', '*')
+					res.setHeader('Cache-Control', 'no-store')
+					res.end(body)
+				} catch (error) {
+					next(error)
+				}
+			})
+		},
+		async closeBundle() {
+			await ensureDemoIife()
+			const dist = resolve(__dirname, 'dist')
+			mkdirSync(dist, { recursive: true })
+			copyFileSync(DEMO_IIFE, join(dist, 'nav-agent.demo.js'))
+			console.log('  ✓ Copied nav-agent.demo.js')
+		},
+	}
+}
 
 function spaRoutes() {
 	return {
@@ -70,9 +146,9 @@ function spaRoutes() {
 
 // Website Config (React Documentation Site)
 export default defineConfig(({ mode }) => ({
-	base: '/page-agent/',
+	base: normalizeBase(SITE_BASE),
 	clearScreen: false,
-	plugins: [react(), tailwindcss(), spaRoutes()],
+	plugins: [react(), tailwindcss(), serveNavAgentDemo(), spaRoutes()],
 	build: {
 		chunkSizeWarningLimit: 2000,
 		cssCodeSplit: true,
